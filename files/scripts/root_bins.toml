@@ -12,6 +12,11 @@
 #   checksum  optional, default "none". "sha256sum" fetches <asset>.sha256sum
 #             and "sha256" fetches <asset>.sha256 from the same release, then
 #             verifies against it.
+#   files     optional. Archive-relative path -> absolute install path. For
+#             archives that ship more than binaries (desktop entries, systemd
+#             units, icons, ...). Files are installed 644 except under a bin/
+#             directory. The table name is not installed as a command unless
+#             binaries is also set.
 #
 # Man pages (*.1) found in an extracted archive are installed automatically.
 
@@ -32,6 +37,32 @@ version = "latest"
 repo = "feschber/lan-mouse"
 asset = "lan-mouse-linux-x86_64"
 version = "latest"
+
+# Pangolin VPN client, replacing Tailscale (server: osmosis.page).
+
+# Official CLI client (fosrl/cli). Static Go binary, no deps.
+[pangolin-cli]
+repo = "fosrl/cli"
+asset = "pangolin-cli_linux_amd64"
+version = "latest"
+
+# Desktop client: GTK3/WebKitGTK GUI + root daemon. The repo publishes
+# separate linux-* and windows-* release tracks, so "latest" would resolve
+# to a Windows release; the tag must stay pinned and bumped manually.
+[pangolin-client]
+repo = "fosrl/windows-linux"
+asset = "pangolin-client-amd64-0.2.0.tar.gz"
+version = "linux-0.2.0"
+binaries = ["pangolin-client-amd64-0.2.0/bin/pangolin-client"]
+
+[pangolin-client.files]
+"pangolin-client-amd64-0.2.0/lib/systemd/system/pangolin-client.service" = "/etc/systemd/system/pangolin-client.service"
+"pangolin-client-amd64-0.2.0/share/applications/pangolin-client.desktop" = "/usr/share/applications/pangolin-client.desktop"
+"pangolin-client-amd64-0.2.0/etc/xdg/autostart/pangolin-client-autostart.desktop" = "/etc/xdg/autostart/pangolin-client-autostart.desktop"
+"pangolin-client-amd64-0.2.0/share/icons/hicolor/256x256/apps/pangolin-client.png" = "/usr/share/icons/hicolor/256x256/apps/pangolin-client.png"
+"pangolin-client-amd64-0.2.0/share/polkit-1/actions/net.pangolin.client.policy" = "/usr/share/polkit-1/actions/net.pangolin.client.policy"
+"pangolin-client-amd64-0.2.0/share/gnome-shell/extensions/pangolin@pangolin.net/extension.js" = "/usr/share/gnome-shell/extensions/pangolin@pangolin.net/extension.js"
+"pangolin-client-amd64-0.2.0/share/gnome-shell/extensions/pangolin@pangolin.net/metadata.json" = "/usr/share/gnome-shell/extensions/pangolin@pangolin.net/metadata.json"
 
 # MCP server that drives the desktop (AT-SPI accessibility tree, screenshots,
 # input). Belongs on the host for the same reason as lan-mouse: it needs the

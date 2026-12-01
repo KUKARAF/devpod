@@ -16,13 +16,13 @@ MANIFEST="${HERE}/root_bins.toml"
 [ -r "$MANIFEST" ] || { echo "No manifest at $MANIFEST" >&2; exit 1; }
 
 # /usr/local is a symlink into /var on ostree and is not shipped in the image.
-BIN_DIR="/usr/bin"
-MAN_DIR="/usr/share/man/man1"
+BIN_DIR="${BIN_DIR:-/usr/bin}"
+MAN_DIR="${MAN_DIR:-/usr/share/man/man1}"
 
 # Flatten the TOML into tab-separated rows so the shell below stays simple.
 # tomllib is in the standard library from Python 3.11.
 rows="$(python3 - "$MANIFEST" <<'PY'
-import sys, tomllib
+import json, sys, tomllib
 
 with open(sys.argv[1], "rb") as fh:
     manifest = tomllib.load(fh)
@@ -33,7 +33,8 @@ for name, cfg in manifest.items():
     for required in ("repo", "asset"):
         if required not in cfg:
             sys.exit(f"{name}: missing required key '{required}'")
-    binaries = cfg.get("binaries", [name])
+    files = cfg.get("files", {})
+    binaries = cfg.get("binaries", [] if files else [name])
     if isinstance(binaries, str):
         binaries = [binaries]
     print("\t".join([
@@ -43,13 +44,14 @@ for name, cfg in manifest.items():
         cfg.get("version", "latest"),
         cfg.get("checksum", "none"),
         " ".join(binaries),
+        json.dumps(files),
     ]))
 PY
 )"
 
 failed=0
 
-while IFS=$'\t' read -r name repo asset version checksum binaries; do
+while IFS=$'\t' read -r name repo asset version checksum binaries files_json; do
     [ -n "${name:-}" ] || continue
 
     # Resolve "latest" to a concrete tag. The asset download URL redirects to a
@@ -81,7 +83,7 @@ while IFS=$'\t' read -r name repo asset version checksum binaries; do
             *)
                 # Bare binary: name it after its single install target.
                 set -- $binaries
-                mv "$asset_name" "$1"
+                mv "$asset_name" "$(basename "$1")"
                 ;;
         esac
 
@@ -91,7 +93,7 @@ while IFS=$'\t' read -r name repo asset version checksum binaries; do
             curl -fsSL "${base}/${asset_name%.tar.gz}.${checksum}" -o expected.sha256sum
             expected="$(awk '{print $1}' expected.sha256sum)"
             for b in $binaries; do
-                actual="$(sha256sum "$b" | awk '{print $1}')"
+                actual="$(sha256sum "$(basename "$b")" | awk '{print $1}')"
                 if [ "$expected" != "$actual" ]; then
                     echo "    ERROR: checksum mismatch for $b" >&2
                     echo "      expected $expected" >&2
@@ -104,10 +106,37 @@ while IFS=$'\t' read -r name repo asset version checksum binaries; do
             echo "    no checksum configured; installed unverified"
         fi
 
+        # Archive entries may be paths (dir/name); install under the basename.
+        # A path ending in / installs the whole directory, preserving its name.
         for b in $binaries; do
-            install -Dm755 "$b" "${BIN_DIR}/${b}"
-            echo "    installed ${BIN_DIR}/${b}"
+            b="${b//\{version\}/$tag}"
+            case "$b" in
+                */) dest="${BIN_DIR}/$(basename "${b%/}")"
+                    install -d "$dest"
+                    cp -a "${b%/}/." "$dest/" ;;
+                *)  dest="${BIN_DIR}/$(basename "$b")"
+                    install -Dm755 "$b" "$dest" ;;
+            esac
+            echo "    installed $dest"
         done
+
+        # Non-binary payload: archive-relative source -> absolute destination.
+        if [ "$files_json" != "{}" ]; then
+            while IFS=$'\t' read -r src dst; do
+                [ -n "${src:-}" ] || continue
+                src="${src//\{version\}/$tag}"
+                case "$dst" in
+                    */bin/*) mode=755 ;;
+                    *)       mode=644 ;;
+                esac
+                install -Dm"$mode" "$src" "$dst"
+                echo "    installed $dst"
+            done < <(python3 -c '
+import json, sys
+for src, dst in json.loads(sys.argv[1]).items():
+    print(f"{src}\t{dst}")
+' "$files_json")
+        fi
 
         for m in *.1; do
             [ -e "$m" ] || continue

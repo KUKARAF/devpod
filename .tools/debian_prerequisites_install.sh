@@ -46,12 +46,25 @@ fi
 echo "Installing core packages..."
 sudo apt-get install -y stow btop fzf android-tools-adb android-tools-fastboot
 
-# --- Tailscale ---
-if ! command -v tailscale &>/dev/null; then
-    echo "Installing Tailscale..."
-    curl -fsSL https://tailscale.com/install.sh | sh
+# --- Pangolin CLI ---
+if ! command -v pangolin-cli &>/dev/null; then
+    echo "Installing Pangolin CLI..."
+    _pg_tmp="$(mktemp -d)"
+    _pg_arch="$(uname -m)"
+    case "$_pg_arch" in
+        x86_64)  _pg_arch="amd64" ;;
+        aarch64) _pg_arch="arm64" ;;
+        *)       echo "Unsupported arch: $_pg_arch" >&2; exit 1 ;;
+    esac
+    curl -fsSL "https://github.com/fosrl/cli/releases/latest/download/pangolin-cli_linux_${_pg_arch}" \
+        -o "${_pg_tmp}/pangolin-cli"
+    chmod +x "${_pg_tmp}/pangolin-cli"
+    mkdir -p ~/.local/bin
+    mv "${_pg_tmp}/pangolin-cli" ~/.local/bin/pangolin-cli
+    rm -rf "$_pg_tmp"
+    echo "Pangolin CLI installed to ~/.local/bin/pangolin-cli"
 else
-    echo "Tailscale already installed, skipping."
+    echo "Pangolin CLI already installed, skipping."
 fi
 
 # --- Syncthing ---

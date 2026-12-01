@@ -28,7 +28,6 @@ modules:
 
   - type: rpm-ostree
     repos:
-      - https://pkgs.tailscale.com/stable/fedora/tailscale.repo
       - https://cli.github.com/packages/rpm/gh-cli.repo
       # Terra: ghostty is not packaged in Fedora
       - https://github.com/terrapkg/subatomic-repos/raw/main/terra.repo
@@ -36,7 +35,6 @@ modules:
       # GUI apps belong in the host image so they get host Mesa/OpenGL.
       # Running ghostty from nix-in-toolbox fails to create an EGL display.
       - ghostty
-      - tailscale
       - gh
       - stow
       - btop
@@ -47,7 +45,7 @@ modules:
       # gum powers the devpod-apps first-login picker
       - gum
       # socat bridges the herdr unix socket to stdio for the Sherpr mobile
-      # app over Tailscale SSH; the host session has no nix, so it needs a
+      # app over SSH; the host session has no nix, so it needs a
       # host-native socat rather than the toolbox one.
       - socat
 
@@ -73,7 +71,7 @@ modules:
   - type: systemd
     system:
       enabled:
-        - tailscaled.service
+        - pangolin-client.service
 
   - type: script
     no-cache: true
