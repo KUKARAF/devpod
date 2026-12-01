@@ -68,16 +68,18 @@ modules:
       - wtype
       - gnome-screenshot
 
-  - type: systemd
-    system:
-      enabled:
-        - pangolin-client.service
-
   - type: script
     no-cache: true
     scripts:
       - install-vim-plugins.sh
       # Everything in files/scripts/root_bins.toml, tracking latest.
       - install-root-bins.sh
+
+  # After install-root-bins.sh: pangolin-client.service ships inside the
+  # release archive, so it only exists once that script has run.
+  - type: systemd
+    system:
+      enabled:
+        - pangolin-client.service
 
   - type: signing
