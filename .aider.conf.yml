@@ -2,9 +2,9 @@ read:
   - CONVENTIONS.md
 vim: false
 detect-urls: true
-model: groq/moonshotai/kimi-k2-instruct-0905
+model: litellm_proxy/openrouter/mistralai/codestral-2508
 timeout: 30
 cache-prompts: true
 show-diffs: true
 auto-commits: false
-weak-model: groq/openai/gpt-oss-20b
+weak-model: litellm_proxy/gpt-oss-20b

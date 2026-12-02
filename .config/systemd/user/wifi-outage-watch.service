@@ -1,0 +1,11 @@
+[Unit]
+Description=One-shot capture of the next Wi-Fi "connected but no internet" outage
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/wifi-outage-watch
+Restart=no
+
+[Install]
+WantedBy=default.target

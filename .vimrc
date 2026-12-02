@@ -170,8 +170,9 @@ function! s:AgentOnWrite() abort
         endif
         let prompt = 'In the file ' . file . ' there are lines containing the marker "' . marker
                     \ . '" (possibly written as "# ' . tag . '!"). Each one is an instruction for you. '
-                    \ . 'Carry out every such instruction, then remove those marker lines (or the marker '
-                    \ . 'text) from the file. Ignore any other markers.'
+                    \ . 'Carry out every such instruction by editing the file. If an instruction asks for '
+                    \ . 'text or an answer rather than a code change, write it into the file as a comment '
+                    \ . 'where the marker was. Then remove the marker text. Ignore any other markers.'
         let s:ai_jobs[file] = job_start(s:agents[tag](prompt), {
                     \ 'cwd': expand('%:p:h'), 'in_io': 'null',
                     \ 'out_io': 'buffer', 'out_name': '[agent-log]', 'err_io': 'out', 'out_msg': 0,
