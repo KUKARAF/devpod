@@ -1,0 +1,8 @@
+[Unit]
+Description=Sync when the password database is saved
+
+[Path]
+PathChanged=%h/external_brain/Passwords.kdbx
+
+[Install]
+WantedBy=paths.target

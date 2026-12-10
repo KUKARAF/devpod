@@ -1,0 +1,9 @@
+[Unit]
+Description=Check bigboy for password database changes
+
+[Timer]
+OnStartupSec=1min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

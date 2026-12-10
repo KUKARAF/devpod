@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Syncs the encrypted KeePass database with bigboy over SFTP, home LAN only.
+# It never decrypts the file and never needs the master password.
+#
+#   kdbx-sync              one sync pass (run by kdbx-sync.timer/.path)
+#   kdbx-sync setup        enrol this computer (once)
+#   kdbx-sync enroll KEY   authorise another device's public key (e.g. a phone)
+set -euo pipefail
+
+HOST="${KDBX_HOST:-192.168.1.66}"
+PORT="${KDBX_PORT:-23}"
+ADMIN="${KDBX_ADMIN:-rafa}"
+DB="${KDBX_DB:-$HOME/external_brain/Passwords.kdbx}"
+KEY="$HOME/.ssh/kdbxsync_ed25519"
+SHARE=/usr/share/devpod
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/kdbx-sync"
+NAME=Passwords.kdbx
+ME="$(uname -n)"
+
+notify() {
+    echo "kdbx-sync: $1" >&2
+    command -v notify-send >/dev/null && notify-send -a kdbx-sync "Password sync" "$1" || true
+}
+
+# Notify once per distinct problem, not every five minutes.
+fail() {
+    if [ "$(cat "$STATE/error" 2>/dev/null || true)" != "$1" ]; then
+        echo "$1" > "$STATE/error"
+        notify "$1"
+    else
+        echo "kdbx-sync: $1" >&2
+    fi
+    exit 1
+}
+
+remote() {
+    sftp -q -b - -P "$PORT" -i "$KEY" \
+        -o IdentitiesOnly=yes -o ConnectTimeout=5 \
+        -o StrictHostKeyChecking=yes \
+        -o UserKnownHostsFile="$SHARE/kdbx_known_hosts" \
+        "kdbxsync@$HOST"
+}
+
+hash_of() { if [ -f "$1" ]; then sha256sum "$1" | cut -d' ' -f1; fi; }
+
+is_kdbx() { [ "$(head -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 03d9a29a67fb4bb5 ]; }
+
+done_with() {
+    echo "$1" > "$STATE/base"
+    rm -f "$STATE/error" "$STATE/conflict"
+}
+
+pull() { # $1 = downloaded file, $2 = its hash, $3 = local hash seen earlier
+    [ "$(hash_of "$DB")" = "$3" ] || return 0 # saved meanwhile: next pass
+    [ ! -f "$DB" ] || cp -p "$DB" "$STATE/previous.kdbx"
+    mkdir -p "$(dirname "$DB")"
+    install -m 600 "$1" "$DB.new"
+    mv -f "$DB.new" "$DB"
+    done_with "$2"
+}
+
+push() { # $1 = remote hash seen earlier (empty if there was no file)
+    local snap="$tmp/push.kdbx" tmpname=".$NAME.$ME.tmp" sum
+    cp "$DB" "$snap"
+    is_kdbx "$snap" || fail "$DB is not a KeePass database, not uploading"
+    sum="$(hash_of "$snap")"
+    echo "put $snap $tmpname" | remote >/dev/null || fail "upload to bigboy failed"
+    if [ -n "$1" ]; then
+        echo "get $NAME $tmp/recheck" | remote >/dev/null || fail "download from bigboy failed"
+        [ "$(hash_of "$tmp/recheck")" = "$1" ] || return 0 # changed meanwhile: next pass
+    fi
+    printf 'sha256: %s\nupdated_at: %s\nupdated_by: %s\n' "$sum" "$(date -Is)" "$ME" > "$tmp/status"
+    printf 'rename %s %s\nput %s sync_status.yaml\n' "$tmpname" "$NAME" "$tmp/status" |
+        remote >/dev/null || fail "publishing to bigboy failed"
+    done_with "$sum"
+}
+
+sync_once() {
+    mkdir -p "$STATE"
+    chmod 700 "$STATE"
+    exec 9>"$STATE/lock"
+    flock -n 9 || exit 0
+
+    # Not at home: do nothing, silently.
+    timeout 3 bash -c "exec 3<>/dev/tcp/$HOST/$PORT" 2>/dev/null || exit 0
+
+    tmp="$(mktemp -d "$STATE/tmp.XXXXXX")"
+    trap 'rm -rf "$tmp"' EXIT
+
+    local listing l r="" b
+    listing="$(echo 'ls -1' | remote)" || fail "cannot log in to bigboy (key locked or not enrolled?)"
+    if grep -qx "$NAME" <<<"$listing"; then
+        echo "get $NAME $tmp/remote" | remote >/dev/null || fail "download from bigboy failed"
+        is_kdbx "$tmp/remote" || fail "the copy on bigboy is damaged; restore it from borg"
+        r="$(hash_of "$tmp/remote")"
+    fi
+    l="$(hash_of "$DB")"
+    b="$(cat "$STATE/base" 2>/dev/null || true)"
+
+    # A conflict copy that you merged and then deleted counts as seen.
+    if [ -f "$STATE/conflict" ]; then
+        local seen copy
+        read -r seen copy < "$STATE/conflict"
+        if [ ! -e "$copy" ]; then
+            b="$seen"
+            done_with "$b"
+        fi
+    fi
+
+    if [ "$l" = "$r" ]; then
+        [ -z "$l" ] || done_with "$l"
+    elif [ -z "$r" ]; then
+        [ -z "$b" ] || fail "the database disappeared from bigboy; not re-uploading"
+        push ""
+    elif [ -z "$l" ]; then
+        [ -z "$b" ] || fail "$DB is missing; delete $STATE/base to download it again"
+        pull "$tmp/remote" "$r" ""
+    elif [ "$l" = "$b" ]; then
+        pull "$tmp/remote" "$r" "$l"
+    elif [ "$r" = "$b" ]; then
+        push "$r"
+    else
+        local copy="${DB%.kdbx}.conflict-${r:0:8}.kdbx"
+        if [ ! -e "$copy" ]; then
+            install -m 600 "$tmp/remote" "$copy"
+            echo "$r $copy" > "$STATE/conflict"
+            notify "Both sides changed. In KeePassXC: Database > Merge from database > $(basename "$copy"), save, then delete that file."
+        fi
+    fi
+}
+
+enroll() {
+    local pub="$1" remote_tmp
+    remote_tmp="$(ssh -p "$PORT" "$ADMIN@$HOST" mktemp)"
+    scp -q -P "$PORT" "$SHARE/kdbx-server-setup.sh" "$ADMIN@$HOST:$remote_tmp"
+    # -t so that sudo can ask for your password.
+    ssh -t -p "$PORT" "$ADMIN@$HOST" \
+        "sudo bash $remote_tmp $(printf '%q' "$pub"); rc=\$?; rm -f $remote_tmp; exit \$rc"
+}
+
+setup() {
+    mkdir -p -m 700 "$HOME/.ssh"
+    if [ ! -f "$KEY" ]; then
+        echo "Creating this computer's sync key. Give it a passphrase."
+        ssh-keygen -t ed25519 -a 64 -f "$KEY" -C "kdbxsync@$ME"
+    fi
+    enroll "$(cat "$KEY.pub")"
+    echo "If GNOME asks for the key passphrase, tick 'unlock automatically when logged in'."
+    systemctl --user enable --now kdbx-sync.timer kdbx-sync.path
+    systemctl --user start kdbx-sync.service
+    echo "Done."
+}
+
+case "${1:-sync}" in
+    sync) sync_once ;;
+    setup) setup ;;
+    enroll) enroll "${2:?usage: kdbx-sync enroll 'ssh-ed25519 AAAA... name'}" ;;
+    *) echo "usage: kdbx-sync [sync|setup|enroll KEY]" >&2; exit 2 ;;
+esac

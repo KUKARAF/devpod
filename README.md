@@ -55,7 +55,6 @@ distrobox enter devpod
 ### Helper Scripts (`.tools/`)
 - `install.sh` - Main installation script
 - `adopt.sh` - Adopt existing configurations
-- `start_syncthing.sh` - Syncthing startup helper
 
 ### Installed Components
 - **Python**: Virtual environment with timefhuman, requests, pyyaml, playwright

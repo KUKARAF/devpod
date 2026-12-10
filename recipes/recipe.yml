@@ -38,7 +38,6 @@ modules:
       - gh
       - stow
       - btop
-      - syncthing
       - fzf
       - steam-devices
       - uv
@@ -84,5 +83,10 @@ modules:
     system:
       enabled:
         - pangolin-client.service
+    # KeePass sync with bigboy; idle until 'kdbx-sync setup' is run once.
+    user:
+      enabled:
+        - kdbx-sync.timer
+        - kdbx-sync.path
 
   - type: signing

@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync the KeePass database with bigboy
+# Does nothing until 'kdbx-sync setup' has been run.
+ConditionPathExists=%h/.ssh/kdbxsync_ed25519
+
+[Service]
+Type=oneshot
+Environment=SSH_AUTH_SOCK=%t/gcr/ssh
+ExecStart=/usr/bin/kdbx-sync
