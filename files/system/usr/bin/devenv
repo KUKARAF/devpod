@@ -11,7 +11,7 @@ TOOLBOX_IMAGE="ghcr.io/thrix/nix-toolbox:${OS_VERSION}"
 DOTFILES_REPO="https://github.com/KUKARAF/devpod.git"
 DOTFILES_DIR="$HOME/.config/dotfiles"
 
-if toolbox list --containers | grep -q "$TOOLBOX_NAME"; then
+if grep -q "$TOOLBOX_NAME" < <(toolbox list --containers); then
     exec toolbox enter "$TOOLBOX_NAME"
 fi
 

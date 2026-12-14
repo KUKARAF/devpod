@@ -97,6 +97,7 @@ _kv_refresh_cache() {
 # picks up the cache at the next prompt when it wasn't ready at startup, then turns itself off
 _kv_pickup() {
     [[ -s "$_kv_cache" ]] || return 0
+    # shellcheck source=/dev/null
     . "$_kv_cache"
     _kv_post
     _kv_pickup() { :; }
@@ -105,6 +106,7 @@ _kv_pickup() {
 if command -v kv &>/dev/null; then
     if [[ -n "$_kv_cache" ]]; then
         if [[ -s "$_kv_cache" ]]; then
+            # shellcheck source=/dev/null
             . "$_kv_cache"
             _kv_post
         elif [[ $- == *i* ]]; then

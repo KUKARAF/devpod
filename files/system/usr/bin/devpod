@@ -20,7 +20,7 @@ os_version() { ( . /etc/os-release && echo "$VERSION_ID" ); }
 TOOLBOX_NAME="nix-toolbox-$(os_version)"
 
 toolbox_ready() {
-    toolbox list --containers 2>/dev/null | grep -q "[[:space:]]${TOOLBOX_NAME}[[:space:]]"
+    grep -q "[[:space:]]${TOOLBOX_NAME}[[:space:]]" < <(toolbox list --containers 2>/dev/null)
 }
 
 apps_available() {

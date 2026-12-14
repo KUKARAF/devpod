@@ -9,7 +9,7 @@ DOTFILES_REPO="https://github.com/KUKARAF/devpod.git"
 DOTFILES_DIR="$HOME/.config/dotfiles"
 
 echo "==> Creating toolbox '$TOOLBOX_NAME'..."
-if ! toolbox list --containers | grep -q "$TOOLBOX_NAME"; then
+if ! grep -q "$TOOLBOX_NAME" < <(toolbox list --containers); then
     toolbox create --image "$TOOLBOX_IMAGE" "$TOOLBOX_NAME"
 else
     echo "    Toolbox '$TOOLBOX_NAME' already exists, skipping."
