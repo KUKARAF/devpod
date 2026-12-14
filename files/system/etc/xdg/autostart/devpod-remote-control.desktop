@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Enable the Remote Control toggle
+Exec=/usr/libexec/devpod-enable-remote-control
+OnlyShowIn=GNOME;
+NoDisplay=true

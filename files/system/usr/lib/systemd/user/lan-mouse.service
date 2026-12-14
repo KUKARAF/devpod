@@ -1,0 +1,11 @@
+# Not enabled at login: started and stopped by the "Remote Control" Quick
+# Settings toggle (GNOME extension remote-control@devpod), so the portal
+# permission dialogs only appear right after pressing it.
+[Unit]
+Description=Lan Mouse
+After=graphical-session.target
+BindsTo=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/lan-mouse daemon
+Restart=on-failure

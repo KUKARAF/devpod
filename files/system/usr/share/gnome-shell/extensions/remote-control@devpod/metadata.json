@@ -1,0 +1,6 @@
+{
+  "uuid": "remote-control@devpod",
+  "name": "Remote Control",
+  "description": "Quick Settings toggle that starts and stops lan-mouse. Switches off when the screen locks.",
+  "shell-version": ["50", "51"]
+}

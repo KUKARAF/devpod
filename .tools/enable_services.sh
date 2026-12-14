@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 systemctl --user daemon-reload
-systemctl --user enable --now lan-mouse.service
+# lan-mouse comes with the image and is started on demand by the "Remote Control" Quick Settings toggle
